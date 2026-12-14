@@ -1,29 +1,24 @@
 const express = require('express');
 const socketIO = require('socket.io');
-const http = require('http');
+const http = require('node:http');
+const path = require('node:path');
+const { registrarEventos } = require('./sockets/socket');
 
-const path = require('path');
+function crearServidor() {
+    const app = express();
+    app.use(express.static(path.resolve(__dirname, '../public')));
+    const servidor = http.createServer(app);
+    const io = socketIO(servidor);
+    registrarEventos(io);
+    return { servidor, io };
+}
 
-const app = express();
-let server = http.createServer(app);
+if (require.main === module) {
+    const { servidor } = crearServidor();
+    const puerto = Number(process.env.PORT ?? 3000);
+    servidor.listen(puerto, () => {
+        console.log(`Servidor corriendo en puerto ${servidor.address().port}`);
+    });
+}
 
-const publicPath = path.resolve(__dirname, '../public');
-const port = process.env.PORT || 3000;
-
-app.use(express.static(publicPath));
-
-// IO = esta es la comunicacion del backend
-module.exports.io = socketIO(server);
-require('./sockets/socket');
-
-
-
-
-
-server.listen(port, (err) => {
-
-    if (err) throw new Error(err);
-
-    console.log(`Servidor corriendo en puerto ${ port }`);
-
-});
+module.exports = { crearServidor };

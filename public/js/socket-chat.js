@@ -18,7 +18,11 @@ socket.on('connect', function() {
     console.log('Conectado al servidor');
 
     socket.emit('entrarChat', usuario, function(resp) {
-        // console.log('Usuarios conectados', resp);
+        if (!Array.isArray(resp)) {
+            alert(resp.mensaje);
+            window.location = 'index.html';
+            return;
+        }
         renderizarUsuarios(resp);
     });
 

@@ -1,59 +1,73 @@
-const { io } = require('../server');
-const { Usuarios } = require('../classes/usuarios');
 const { crearMensaje } = require('../utilidades/utilidades');
 
-const usuarios = new Usuarios();
+function confirmar(callback, resultado) {
+    if (typeof callback === 'function') callback(resultado);
+}
 
-io.on('connection', (client) => {
+function textoLimpio(valor) {
+    return typeof valor === 'string' ? valor.trim() : '';
+}
 
-    client.on('entrarChat', (data, callback) => {
+function registrarEventos(io) {
+    const personas = new Map();
+    const canalSala = sala => `chat:${sala}`;
+    const personasEnSala = sala => [...personas.values()].filter(persona => persona.sala === sala);
 
+    io.on('connection', socket => {
+        socket.on('entrarChat', (datos, callback) => {
+            const nombre = textoLimpio(datos?.nombre);
+            const sala = textoLimpio(datos?.sala);
+            if (!nombre || !sala) {
+                return confirmar(callback, { error: true, mensaje: 'El nombre/sala es necesario' });
+            }
+            const personaActual = personas.get(socket.id);
+            if (personaActual) {
+                const resultado = personaActual.sala === sala && personaActual.nombre === nombre
+                    ? personasEnSala(sala)
+                    : { error: true, mensaje: 'Vuelve a conectarte para cambiar de sala o nombre' };
+                return confirmar(callback, resultado);
+            }
 
-        if (!data.nombre || !data.sala) {
-            return callback({
-                error: true,
-                mensaje: 'El nombre/sala es necesario'
+            personas.set(socket.id, { id: socket.id, nombre, sala });
+            socket.join(canalSala(sala), error => {
+                if (error || !socket.connected) {
+                    personas.delete(socket.id);
+                    return confirmar(callback, { error: true, mensaje: 'No se pudo entrar en la sala' });
+                }
+                const lista = personasEnSala(sala);
+                socket.to(canalSala(sala)).emit('listaPersona', lista);
+                socket.to(canalSala(sala)).emit('crearMensaje', crearMensaje('Administrador', `${nombre} se unió`));
+                confirmar(callback, lista);
             });
-        }
+        });
 
-        client.join(data.sala);
+        socket.on('crearMensaje', (datos, callback) => {
+            const persona = personas.get(socket.id);
+            const mensaje = textoLimpio(datos?.mensaje);
+            if (!persona || !mensaje) {
+                return confirmar(callback, { error: true, mensaje: 'Entra en una sala y escribe un mensaje' });
+            }
+            const respuesta = crearMensaje(persona.nombre, mensaje);
+            socket.to(canalSala(persona.sala)).emit('crearMensaje', respuesta);
+            confirmar(callback, respuesta);
+        });
 
-        usuarios.agregarPersona(client.id, data.nombre, data.sala);
+        socket.on('disconnect', () => {
+            const persona = personas.get(socket.id);
+            if (!persona) return;
+            personas.delete(socket.id);
+            io.to(canalSala(persona.sala)).emit('crearMensaje', crearMensaje('Administrador', `${persona.nombre} salió`));
+            io.to(canalSala(persona.sala)).emit('listaPersona', personasEnSala(persona.sala));
+        });
 
-        client.broadcast.to(data.sala).emit('listaPersona', usuarios.getPersonasPorSala(data.sala));
-        client.broadcast.to(data.sala).emit('crearMensaje', crearMensaje('Administrador', `${ data.nombre } se unió`));
-
-        callback(usuarios.getPersonasPorSala(data.sala));
-
+        socket.on('mensajePrivado', datos => {
+            const persona = personas.get(socket.id);
+            const destinatario = personas.get(datos?.para);
+            const mensaje = textoLimpio(datos?.mensaje);
+            if (!persona || !destinatario || !mensaje) return;
+            socket.to(destinatario.id).emit('mensajePrivado', crearMensaje(persona.nombre, mensaje));
+        });
     });
+}
 
-    client.on('crearMensaje', (data, callback) => {
-
-        let persona = usuarios.getPersona(client.id);
-
-        let mensaje = crearMensaje(persona.nombre, data.mensaje);
-        client.broadcast.to(persona.sala).emit('crearMensaje', mensaje);
-
-        callback(mensaje);
-    });
-
-
-    client.on('disconnect', () => {
-
-        let personaBorrada = usuarios.borrarPersona(client.id);
-
-        client.broadcast.to(personaBorrada.sala).emit('crearMensaje', crearMensaje('Administrador', `${ personaBorrada.nombre } salió`));
-        client.broadcast.to(personaBorrada.sala).emit('listaPersona', usuarios.getPersonasPorSala(personaBorrada.sala));
-
-
-    });
-
-    // Mensajes privados
-    client.on('mensajePrivado', data => {
-
-        let persona = usuarios.getPersona(client.id);
-        client.broadcast.to(data.para).emit('mensajePrivado', crearMensaje(persona.nombre, data.mensaje));
-
-    });
-
-});
+module.exports = { registrarEventos };

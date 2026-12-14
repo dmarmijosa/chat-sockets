@@ -1,9 +1,20 @@
-# Notas:
+# Chat por salas con Socket.IO
 
-Este es un pequeño servidor de express listo para ejecutarse y servir la carpeta public en la web.
+Demo local de Express con lista de participantes, mensajes de sala y eventos privados. No incluye cuentas, almacenamiento ni garantías de privacidad para un despliegue. Conserva Socket.IO 2 y su cliente por compatibilidad con el ejercicio original.
 
-Recuerden que deben de reconstruir los módulos de node con el comando
+## Ejecutar y probar
 
+Con Node.js 24:
+
+```sh
+npm ci
+npm start
+npm test
 ```
-npm install
-```
+
+Abre http://localhost:3000 en dos pestañas con nombres distintos y la misma sala.
+El servidor confirma la entrada y actualiza la lista al conectar o salir.
+Para cambiar de nombre o sala, vuelve a la pantalla de inicio y conéctate de nuevo.
+La variable `PORT` permite cambiar el puerto.
+
+Las pruebas usan conexiones reales al servidor en un puerto efímero local.
