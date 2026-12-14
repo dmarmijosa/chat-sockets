@@ -11,6 +11,13 @@ var txtMensaje = $('#txtMensaje');
 var divChatbox = $('#divChatbox');
 
 
+// Los valores enviados por el chat se muestran como texto, no como HTML.
+function escaparTexto(valor) {
+    return String(valor).replace(/[&<>"']/g, function(caracter) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[caracter];
+    });
+}
+
 // Funciones para renderizar usuarios
 function renderizarUsuarios(personas) { // [{},{},{}]
 
@@ -19,13 +26,13 @@ function renderizarUsuarios(personas) { // [{},{},{}]
     var html = '';
 
     html += '<li>';
-    html += '    <a href="javascript:void(0)" class="active"> Chat de <span> ' + params.get('sala') + '</span></a>';
+    html += '    <a href="javascript:void(0)" class="active"> Chat de <span> ' + escaparTexto(params.get('sala')) + '</span></a>';
     html += '</li>';
 
-    for (var i = 0; i < personas.length; i++) {
+    for (var indicePersona = 0; indicePersona < personas.length; indicePersona++) {
 
         html += '<li>';
-        html += '    <a data-id="' + personas[i].id + '"  href="javascript:void(0)"><img src="assets/images/users/1.jpg" alt="user-img" class="img-circle"> <span>' + personas[i].nombre + ' <small class="text-success">online</small></span></a>';
+        html += '    <a data-id="' + escaparTexto(personas[indicePersona].id) + '"  href="javascript:void(0)"><img src="assets/images/users/1.jpg" alt="user-img" class="img-circle"> <span>' + escaparTexto(personas[indicePersona].nombre) + ' <small class="text-success">online</small></span></a>';
         html += '</li>';
     }
 
@@ -48,8 +55,8 @@ function renderizarMensajes(mensaje, yo) {
     if (yo) {
         html += '<li class="reverse">';
         html += '    <div class="chat-content">';
-        html += '        <h5>' + mensaje.nombre + '</h5>';
-        html += '        <div class="box bg-light-inverse">' + mensaje.mensaje + '</div>';
+        html += '        <h5>' + escaparTexto(mensaje.nombre) + '</h5>';
+        html += '        <div class="box bg-light-inverse">' + escaparTexto(mensaje.mensaje) + '</div>';
         html += '    </div>';
         html += '    <div class="chat-img"><img src="assets/images/users/5.jpg" alt="user" /></div>';
         html += '    <div class="chat-time">' + hora + '</div>';
@@ -64,8 +71,8 @@ function renderizarMensajes(mensaje, yo) {
         }
 
         html += '    <div class="chat-content">';
-        html += '        <h5>' + mensaje.nombre + '</h5>';
-        html += '        <div class="box bg-light-' + adminClass + '">' + mensaje.mensaje + '</div>';
+        html += '        <h5>' + escaparTexto(mensaje.nombre) + '</h5>';
+        html += '        <div class="box bg-light-' + adminClass + '">' + escaparTexto(mensaje.mensaje) + '</div>';
         html += '    </div>';
         html += '    <div class="chat-time">' + hora + '</div>';
         html += '</li>';
@@ -120,6 +127,7 @@ formEnviar.on('submit', function(e) {
         nombre: nombre,
         mensaje: txtMensaje.val()
     }, function(mensaje) {
+        if (mensaje.error) return;
         txtMensaje.val('').focus();
         renderizarMensajes(mensaje, true);
         scrollBottom();
